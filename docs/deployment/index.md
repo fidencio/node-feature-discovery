@@ -20,3 +20,6 @@ configuration management and easy upgrades.
 
 [Using Operator](operator.md) provides deployment and configuration management via
 CRDs.
+
+[SELinux hosts](selinux.md) describes an experimental worker-only confined
+deployment and the host policy needed for read-only discovery.

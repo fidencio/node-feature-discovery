@@ -1,0 +1,14 @@
+# Host policy installation and scoped features.d relabeling are prerequisites.
+worker:
+  securityContext:
+    privileged: false
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+    seLinuxOptions:
+      type: nfd_worker_t
+      level: s0
