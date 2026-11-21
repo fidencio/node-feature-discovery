@@ -1,0 +1,79 @@
+; SPDX-License-Identifier: Apache-2.0
+; Opt-in policy for the non-root, read-only NFD worker on SELinux hosts.
+; Load on every selected worker node before assigning nfd_worker_t to pods.
+(type nfd_worker_t)
+(roletype system_r nfd_worker_t)
+(typeattributeset domain (nfd_worker_t))
+(typeattributeset container_domain (nfd_worker_t))
+(typeattributeset container_net_domain (nfd_worker_t))
+(typeattributeset process_user_target (nfd_worker_t))
+(typeattributeset mcs_constrained_type (nfd_worker_t))
+
+; Executables and projected configuration/credentials in the container image.
+; The target EL10 policy does not give every container_domain file:map.
+(allow nfd_worker_t container_file_t (dir (getattr search open read)))
+(allow nfd_worker_t container_file_t (lnk_file (getattr read)))
+(allow nfd_worker_t container_file_t
+    (file (getattr open read execute execute_no_trans entrypoint map)))
+(allow nfd_worker_t container_ro_file_t (dir (getattr search open read)))
+(allow nfd_worker_t container_ro_file_t (lnk_file (getattr read)))
+(allow nfd_worker_t container_ro_file_t
+    (file (getattr open read execute execute_no_trans entrypoint map)))
+
+; getBuiltinModules reads modules.builtin through the existing read-only
+; /host-lib mount. Keep distribution labels on all kernel module metadata.
+(allow nfd_worker_t modules_dep_t (file (getattr open read)))
+(allow nfd_worker_t modules_dep_t (dir (getattr search open read)))
+
+; Hardware discovery reads PCI, CPU topology/power, DMI, NUMA, hugepages and
+; storage attributes through /host-sys. Spell these reads out instead of
+; relying on a distribution's container_domain attribute to supply them.
+(allow nfd_worker_t sysfs_t (dir (getattr search open read)))
+(allow nfd_worker_t sysfs_t (file (getattr open read)))
+(allow nfd_worker_t sysfs_t (lnk_file (getattr read)))
+(allow nfd_worker_t cpu_online_t (file (getattr open read)))
+
+; Kernel version comes from /proc/sys/kernel/osrelease. CPU information,
+; loaded modules and swap discovery use procfs and module-object labels.
+(allow nfd_worker_t proc_t (dir (getattr search open read)))
+(allow nfd_worker_t proc_t (lnk_file (getattr read)))
+(allow nfd_worker_t sysctl_t (dir (getattr search)))
+(allow nfd_worker_t sysctl_kernel_t (dir (getattr search)))
+(allow nfd_worker_t sysctl_kernel_t (file (getattr open read)))
+(allow nfd_worker_t modules_object_t (dir (getattr search open read)))
+(allow nfd_worker_t modules_object_t (file (getattr open read)))
+(allow nfd_worker_t modules_object_t (lnk_file (getattr read)))
+
+; The kernel.selinux source reads /host-sys/fs/selinux/enforce. Read access
+; to selinuxfs does not authorize the security:setenforce operation.
+(allow nfd_worker_t security_t (dir (getattr search open read)))
+(allow nfd_worker_t security_t (file (getattr open read)))
+(allow nfd_worker_t security_t (lnk_file (getattr read)))
+
+; Go's runtime can inspect its own cgroup CPU quota while initializing.
+(allow nfd_worker_t cgroup_t (dir (getattr search open read)))
+(allow nfd_worker_t cgroup_t (file (getattr open read)))
+(allow nfd_worker_t cgroup_t (lnk_file (getattr read)))
+
+; Retain read-only host discovery used by the default mounts. These grants
+; neither permit executing host files nor loading modules or changing sysfs.
+(allow nfd_worker_t boot_t (dir (getattr search open read)))
+(allow nfd_worker_t boot_t (file (getattr open read)))
+(allow nfd_worker_t boot_t (lnk_file (getattr read)))
+(allow nfd_worker_t etc_t (file (getattr open read)))
+(allow nfd_worker_t etc_t (lnk_file (getattr read)))
+(allow nfd_worker_t lib_t (dir (getattr search open read)))
+(allow nfd_worker_t lib_t (file (getattr open read)))
+(allow nfd_worker_t lib_t (lnk_file (getattr read)))
+(allow nfd_worker_t proc_t (file (getattr open read)))
+
+; features.d is a host producer -> worker input. Do not grant the worker read
+; access to kubernetes_file_t, which also covers unrelated Kubernetes state.
+(type nfd_local_feature_t)
+(roletype object_r nfd_local_feature_t)
+(typeattributeset file_type (nfd_local_feature_t))
+(filecon "/etc/kubernetes/node-feature-discovery/features\.d(/.*)?" any
+    (system_u object_r nfd_local_feature_t ((s0) (s0))))
+(allow nfd_worker_t nfd_local_feature_t (dir (getattr search open read watch)))
+(allow nfd_worker_t nfd_local_feature_t (file (getattr open read)))
+(allow nfd_worker_t nfd_local_feature_t (lnk_file (getattr read)))
